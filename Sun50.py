@@ -1116,6 +1116,7 @@ display(
 
 # COMMAND ----------
 
+# Hipotesis #1 - ¿El estudiante logrará ganar la clase (Puntaje mayor a 60)?
 # MODELO DE REGRESIÓN LOGÍSTICA
 # 30 Transformación de datos
 from pyspark.sql.functions import when, col
@@ -1457,6 +1458,7 @@ print(cm2)
 
 # COMMAND ----------
 
+# Hipotesis #2 - ¿Qué puntaje lograra el estudiante?
 # MODELO DE REGRESIÓN LINEAL
 # 30. Transformación de datos para regresión lineal
 
@@ -1640,6 +1642,415 @@ print("RMSE primer modelo:", rmse)
 print("RMSE segundo modelo:", rmse2)
 print("R² primer modelo:", r2)
 print("R² segundo modelo:", r22)
+
+# COMMAND ----------
+
+# Hipotesis #3 - ¿Que tanto atenderán los estudiantes?
+# 30. Transformación de datos
+# Regresion lineal para predecir el attendance de los estudiantes (EJEMPLO PAPITO)
+pdfAttendance = df.toPandas()
+
+#pdfAttendance = pdfAttendance.drop("Exam_Score", axis=1)
+#pdfAttendance = pdfAttendance.drop("Hours_Studied", axis=1)
+
+## Validar correlacion con Attendance
+num_colsA = [
+    "Attendance",
+    "Sleep_Hours",
+    "Previous_Scores",
+    "Tutoring_Sessions",
+    "Physical_Activity"
+]
+
+corrA = pdfAttendance[num_colsA].corr()
+
+corr_attendance = corrA["Attendance"].sort_values(ascending=False)
+
+print(corr_attendance)
+
+# COMMAND ----------
+
+# 31. Data balanceada
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(6, 5))
+sns.heatmap(
+    corrA[["Attendance"]].sort_values(by="Attendance", ascending=False),
+    annot=True,
+    cmap="coolwarm"
+)
+plt.title("Correlación con Attendance")
+plt.show()
+
+# COMMAND ----------
+
+## visualizar outliers 
+import matplotlib.pyplot as plt
+
+cols = ["Attendance", "Sleep_Hours", "Tutoring_Sessions"]
+
+pdfAttendance[cols].boxplot()
+plt.title("Boxplot variables numéricas")
+plt.show()
+
+# COMMAND ----------
+
+import pandas as pd
+
+# target
+yrA = pdfAttendance["Attendance"]
+
+# features (quitamos Attendance)
+XrA = pdfAttendance.drop("Attendance", axis=1)
+
+# encoding categóricas
+XrA = pd.get_dummies(XrA, drop_first=True)
+
+# COMMAND ----------
+
+# 32. Dividir nuestro dataset en dataset de entrenamiento y dataset de pruebas
+from sklearn.model_selection import train_test_split
+
+X_trainrA, X_testrA, y_trainrA, y_testrA = train_test_split(
+    XrA, yrA, test_size=0.2, random_state=42
+)
+
+print("Entrenamiento:", X_trainrA.shape, y_trainrA.shape)
+print("Prueba:", X_testrA.shape, y_testrA.shape)
+
+# COMMAND ----------
+
+# 33. Modelo de regresión lineal
+
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, r2_score
+import numpy as np
+
+rAmodel = LinearRegression()
+rAmodel.fit(X_trainrA, y_trainrA)
+
+y_predrA = rAmodel.predict(X_testrA)
+
+# Mostrar resultados
+resultados = pd.DataFrame({
+    "Real": y_testrA.values,
+    "Prediccion": y_predrA
+})
+
+display(resultados)
+
+# COMMAND ----------
+
+# 34. Evaluar el mecanismo de validación (Modelo de Regresión Lineal)
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+import numpy as np
+
+Armse = np.sqrt(mean_squared_error(y_testrA, y_predrA))
+Amae = mean_absolute_error(y_testrA, y_predrA)
+Ar2 = r2_score(y_testrA, y_predrA)
+
+print("RMSE:", Armse)
+print("MAE:", Amae)
+print("R²:", Ar2)
+
+# COMMAND ----------
+
+# 35. Validar que el modelo no se encuentra sobre ajustado (Modelo Regresión Lineal)
+# Métricas en entrenamiento
+y_train_predrA = rAmodel.predict(X_trainrA)
+
+Armse_train = np.sqrt(mean_squared_error(y_trainrA, y_train_predrA))
+Ar2_train = r2_score(y_trainrA, y_train_predrA)
+
+
+print("RMSE:", Armse, "RMSE entrenamiento:", Armse_train)
+print("R²:", Ar2, "R² entrenamiento:", Ar2_train)
+
+# COMMAND ----------
+
+# 36. Evaluar los tipos de errores y estrategia de umbrales
+
+# Calculo de residuos
+import matplotlib.pyplot as plt
+
+Aresiduals = y_testrA - y_predrA
+
+# Calculo de MAE y RMSE
+Amae = mean_absolute_error(y_testrA, y_predrA)
+
+print(f"MAE: {Amae}")
+print(f"RMSE: {Armse}")
+
+
+plt.scatter(y_predrA, Aresiduals)
+plt.axhline(y=0)
+plt.xlabel("Predicciones")
+plt.ylabel("Residuos")
+plt.title("Residuos vs Predicciones")
+plt.show()
+
+# COMMAND ----------
+
+resultadosar = pd.DataFrame({
+    "Real": y_testrA,
+    "Prediccion": y_predrA
+})
+
+residuosar = resultadosar["Real"] - resultadosar["Prediccion"]
+outliersar = residuosar.abs() > 10
+
+display(resultadosar[outliersar])
+
+# COMMAND ----------
+
+# 37. Considerar utilizar otra fuente de información
+# En este caso solo se utiliza este dataset y no se cuenta con otra fuente de información por lo que se omite este paso.
+# 38. Unir la fuente de información al data set actual
+# Este paso también se omite debido al mismo razonamiento del paso anterior
+# 39. Validar si la fuente de datos aporta nueva información al modelo
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+pdfAttendance2 = df.toPandas()
+
+# Revisar correlación con Attendance
+num_cols2 = [
+    "Attendance",
+    "Exam_Score",
+    "Hours_Studied",
+    "Sleep_Hours",
+    "Previous_Scores",
+    "Tutoring_Sessions",
+    "Physical_Activity"
+]
+
+corr2 = pdfAttendance2[num_cols2].corr()
+corr_attendance2 = corr2["Attendance"].sort_values(ascending=False)
+
+print(corr_attendance2)
+
+# Crear nuevas variables derivadas
+pdfAttendance2["Hours_x_Previous"] = pdfAttendance2["Hours_Studied"] * pdfAttendance2["Previous_Scores"]
+pdfAttendance2["Sleep_x_Exam"] = pdfAttendance2["Sleep_Hours"] * pdfAttendance2["Exam_Score"]
+pdfAttendance2["Tutoring_sq"] = pdfAttendance2["Tutoring_Sessions"] ** 2
+pdfAttendance2["Hours_sq"] = pdfAttendance2["Hours_Studied"] ** 2
+
+# Ver correlación de nuevas variables con Attendance
+num_cols_new = [
+    "Attendance",
+    "Hours_x_Previous",
+    "Sleep_x_Exam",
+    "Tutoring_sq",
+    "Hours_sq"
+]
+
+corr_new = pdfAttendance2[num_cols_new].corr()
+corr_attendance_new = corr_new["Attendance"].sort_values(ascending=False)
+
+print("\nCorrelación de nuevas variables con Attendance:")
+print(corr_attendance_new)
+
+# Visualización de Attendance
+plt.figure(figsize=(6,4))
+pdfAttendance2["Attendance"].hist(bins=20)
+plt.title("Distribución de Attendance")
+plt.xlabel("Attendance")
+plt.ylabel("Frecuencia")
+plt.show()
+
+# COMMAND ----------
+
+# 40. Correr nuevamente el modelo con más variables del dataset
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+import numpy as np
+
+# Target
+yrA2 = pdfAttendance2["Attendance"]
+
+# Features: incluir más variables originales + derivadas
+XrA2 = pdfAttendance2[[
+    "Exam_Score",
+    "Hours_Studied",
+    "Sleep_Hours",
+    "Previous_Scores",
+    "Tutoring_Sessions",
+    "Physical_Activity",
+    "Parental_Involvement",
+    "Access_to_Resources",
+    "Motivation_Level",
+    "Internet_Access",
+    "Family_Income",
+    "Teacher_Quality",
+    "School_Type",
+    "Peer_Influence",
+    "Learning_Disabilities",
+    "Parental_Education_Level",
+    "Distance_from_Home",
+    "Gender",
+    "Extracurricular_Activities",
+    "Hours_x_Previous",
+    "Sleep_x_Exam",
+    "Tutoring_sq",
+    "Hours_sq"
+]].copy()
+
+# Convertir categóricas a dummy
+XrA2 = pd.get_dummies(XrA2, drop_first=True)
+
+# División train/test
+X_trainrA2, X_testrA2, y_trainrA2, y_testrA2 = train_test_split(
+    XrA2, yrA2, test_size=0.2, random_state=42
+)
+
+# Escalar variables
+scalerA2 = StandardScaler()
+X_trainrA2_scaled = scalerA2.fit_transform(X_trainrA2)
+X_testrA2_scaled = scalerA2.transform(X_testrA2)
+
+# Modelo
+rAmodel2 = LinearRegression()
+rAmodel2.fit(X_trainrA2_scaled, y_trainrA2)
+
+# Predicciones
+y_predrA2 = rAmodel2.predict(X_testrA2_scaled)
+
+# Métricas
+Armse2 = np.sqrt(mean_squared_error(y_testrA2, y_predrA2))
+Amae2 = mean_absolute_error(y_testrA2, y_predrA2)
+Ar22 = r2_score(y_testrA2, y_predrA2)
+
+print("RMSE segundo modelo:", Armse2)
+print("MAE segundo modelo:", Amae2)
+print("R² segundo modelo:", Ar22)
+
+# Mostrar resultados
+resultados2 = pd.DataFrame({
+    "Real": y_testrA2.values,
+    "Prediccion": y_predrA2
+})
+
+display(resultados2)
+
+# COMMAND ----------
+
+# 41. Comparar los nuevos resultados con los anteriores
+
+print("RMSE primer modelo:", Armse)
+print("RMSE segundo modelo:", Armse2)
+
+print("\nMAE primer modelo:", Amae)
+print("MAE segundo modelo:", Amae2)
+
+print("\nR² primer modelo:", Ar2)
+print("R² segundo modelo:", Ar22)
+
+# COMMAND ----------
+
+# 
+# 39. Validar si la fuente de datos aporta nueva información al modelo
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+pdfAttendance2 = df.toPandas()
+
+# Correlación numérica con Attendance
+num_cols2 = [
+    "Attendance",
+    "Exam_Score",
+    "Hours_Studied",
+    "Sleep_Hours",
+    "Previous_Scores",
+    "Tutoring_Sessions",
+    "Physical_Activity"
+]
+
+corr2 = pdfAttendance2[num_cols2].corr()
+corr_attendance2 = corr2["Attendance"].sort_values(ascending=False)
+
+print("Correlación con Attendance:")
+print(corr_attendance2)
+
+# Distribución de Attendance
+plt.figure(figsize=(6,4))
+pdfAttendance2["Attendance"].hist(bins=20)
+plt.title("Distribución de Attendance")
+plt.xlabel("Attendance")
+plt.ylabel("Frecuencia")
+plt.show()
+
+# COMMAND ----------
+
+# 40. Correr nuevamente el modelo con Random Forest Regressor
+
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+import numpy as np
+
+# Target
+yrA2 = pdfAttendance2["Attendance"]
+
+# Features
+XrA2 = pdfAttendance2.drop("Attendance", axis=1)
+
+# Convertir variables categóricas a dummy
+XrA2 = pd.get_dummies(XrA2, drop_first=True)
+
+# División train/test
+X_trainrA2, X_testrA2, y_trainrA2, y_testrA2 = train_test_split(
+    XrA2, yrA2, test_size=0.2, random_state=42
+)
+
+# Modelo Random Forest
+rf_model = RandomForestRegressor(
+    n_estimators=200,
+    max_depth=10,
+    min_samples_split=10,
+    min_samples_leaf=5,
+    random_state=42
+)
+
+rf_model.fit(X_trainrA2, y_trainrA2)
+
+# Predicciones
+y_predrA2 = rf_model.predict(X_testrA2)
+
+# Métricas
+Armse2 = np.sqrt(mean_squared_error(y_testrA2, y_predrA2))
+Amae2 = mean_absolute_error(y_testrA2, y_predrA2)
+Ar22 = r2_score(y_testrA2, y_predrA2)
+
+print("RMSE segundo modelo:", Armse2)
+print("MAE segundo modelo:", Amae2)
+print("R² segundo modelo:", Ar22)
+
+# Mostrar resultados
+resultados2 = pd.DataFrame({
+    "Real": y_testrA2.values,
+    "Prediccion": y_predrA2
+})
+
+display(resultados2)
+
+# COMMAND ----------
+
+# 41. Comparar los nuevos resultados con los anteriores
+
+print("RMSE primer modelo:", Armse)
+print("RMSE segundo modelo:", Armse2)
+
+print("\nMAE primer modelo:", Amae)
+print("MAE segundo modelo:", Amae2)
+
+print("\nR² primer modelo:", Ar2)
+print("R² segundo modelo:", Ar22)
 
 # COMMAND ----------
 
